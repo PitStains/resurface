@@ -13,6 +13,9 @@ build/
 coverage/
 .turbo/
 
+# Wrangler's local state: its R2 emulation can hold a copy of the mirror DB (your snips)
+.wrangler/
+
 # Agent/editor tooling that isn't part of the app
 .claude/
 

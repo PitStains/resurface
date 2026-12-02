@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   api,
+  staticMode,
   type ActivityBucket,
   type CalendarDay,
   type Overview,
@@ -131,14 +132,16 @@ export default function Dashboard() {
 
       <CalendarHeatmap year={year} days={calendar} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <ShowTable rows={shows} />
         </div>
         <div className="space-y-4">
-          <MeaningIndex />
-          <SnipKindPanel />
-          <BackupPanel />
+          {/* Index building, snip-kind review and backups are all maintenance
+              on the live database — hidden in the read-only mirror. */}
+          {!staticMode && <MeaningIndex />}
+          {!staticMode && <SnipKindPanel />}
+          {!staticMode && <BackupPanel />}
           {tags.length > 0 && (
             <div className="card p-4">
               <h2 className="mb-3 text-sm font-semibold">

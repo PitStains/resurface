@@ -1,3 +1,13 @@
+import { staticRequest } from "./staticApi.ts";
+
+/**
+ * True in the read-only static mirror build (VITE_TARGET=static, baked in by
+ * Vite as `__STATIC_MODE__`). Pages read it to hide every write affordance —
+ * bookmarking, review, sync, settings — and `request()` below routes fetches to
+ * the precomputed JSON instead of a server that isn't there.
+ */
+export const staticMode: boolean = __STATIC_MODE__;
+
 export type Period = "week" | "month" | "year" | "all";
 
 export interface Overview {
@@ -129,6 +139,17 @@ export interface TagCount {
   key: string;
   label: string;
   count: number;
+}
+
+/** One episode in the listen history (`/api/history`). */
+export interface HistoryEntry {
+  id: string;
+  title: string;
+  showId: string;
+  showTitle: string;
+  /** Day last snipped (YYYY-MM-DD); null when the export gave no date. */
+  date: string | null;
+  snips: number;
 }
 
 export interface Tag {
@@ -462,6 +483,10 @@ export interface RequestOptions extends RequestInit {
  * means it is alive; only a network-level failure or a timeout means it isn't.
  */
 export async function request(path: string, opts: RequestOptions = {}): Promise<Response> {
+  // In the static mirror there is no server: every request is answered from the
+  // precomputed JSON and content bundles instead. Kept behind this one chokepoint
+  // so `api`, `postJson` and `del` all keep working unchanged.
+  if (staticMode) return staticRequest(path, opts);
   const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = opts;
   try {
     const res = await fetch(path, { ...init, signal: init.signal ?? AbortSignal.timeout(timeoutMs) });

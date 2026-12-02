@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, del, postJson, request, type CategoriesStatus, type Category, type SearchHit } from "../api.ts";
+import { api, del, postJson, request, staticMode, type CategoriesStatus, type Category, type SearchHit } from "../api.ts";
 import SnipCard from "../components/SnipCard.tsx";
 
 async function patch(path: string, body: unknown) {
@@ -45,6 +45,7 @@ export default function CategoriesPage() {
     <div className="mx-auto max-w-4xl">
       <div className="mb-1 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold">Categories</h1>
+        {!staticMode && (
         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
           <button
             className="card px-2 py-1 hover:opacity-80 disabled:opacity-50"
@@ -71,6 +72,7 @@ export default function CategoriesPage() {
             New
           </button>
         </div>
+        )}
       </div>
       <p className="muted mb-4 text-xs">
         Your own taxonomy, seeded from the topics Resurface discovered. Rename anything, merge duplicates, and pin or
@@ -102,6 +104,7 @@ export default function CategoriesPage() {
                   {c.source === "user" && " · yours"}
                 </span>
               </button>
+              {!staticMode && (
               <div className="flex shrink-0 gap-2 text-xs">
                 <button
                   className="link"
@@ -138,6 +141,7 @@ export default function CategoriesPage() {
                   Delete
                 </button>
               </div>
+              )}
             </div>
             {open === c.id && <CategorySnips id={c.id} onChange={load} />}
           </div>
@@ -167,16 +171,18 @@ function CategorySnips({ id, onChange }: { id: number; onChange: () => void }) {
       {snips.map((s) => (
         <div key={s.id}>
           <SnipCard snip={s} />
-          <button
-            className="muted mt-1 text-xs hover:underline"
-            onClick={async () => {
-              await postJson(`/api/categories/${id}/snips`, { snipId: s.id, member: false });
-              load();
-              onChange();
-            }}
-          >
-            Remove from this category
-          </button>
+          {!staticMode && (
+            <button
+              className="muted mt-1 text-xs hover:underline"
+              onClick={async () => {
+                await postJson(`/api/categories/${id}/snips`, { snipId: s.id, member: false });
+                load();
+                onChange();
+              }}
+            >
+              Remove from this category
+            </button>
+          )}
         </div>
       ))}
       {snips.length < total && (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, postJson, type SearchHit, type Topic, type TopicsStatus } from "../api.ts";
+import { api, postJson, staticMode, type SearchHit, type Topic, type TopicsStatus } from "../api.ts";
 import SnipCard from "../components/SnipCard.tsx";
 import { fmtDate } from "../format.ts";
 
@@ -55,14 +55,16 @@ export default function TopicsPage() {
               Building… {status.job.phase} {status.job.total > 1 && `${status.job.done}/${status.job.total}`}
             </span>
           ) : (
-            <button
-              className="card px-2 py-1 hover:opacity-80 disabled:opacity-50"
-              onClick={build}
-              disabled={busy || noVectors}
-              title={noVectors ? "Build the meaning index on the dashboard first" : undefined}
-            >
-              {topics.length > 0 ? "Rebuild topics" : "Find topics"}
-            </button>
+            !staticMode && (
+              <button
+                className="card px-2 py-1 hover:opacity-80 disabled:opacity-50"
+                onClick={build}
+                disabled={busy || noVectors}
+                title={noVectors ? "Build the meaning index on the dashboard first" : undefined}
+              >
+                {topics.length > 0 ? "Rebuild topics" : "Find topics"}
+              </button>
+            )
           )}
         </div>
       </div>

@@ -4,6 +4,7 @@ import {
   api,
   del,
   postJson,
+  staticMode,
   type EmbedStatus,
   type Meta,
   type SavedSearch,
@@ -138,7 +139,7 @@ export default function SearchPage() {
           placeholder={`Search ${(meta?.totals.snips ?? 0).toLocaleString()} snips… (words from a quote, or tag:yourtag)`}
           className="card w-full max-w-xl px-4 py-2 text-sm outline-none"
         />
-        <select value={show} onChange={(e) => setShow(e.target.value)} className="card px-2 py-2 text-sm">
+        <select value={show} onChange={(e) => setShow(e.target.value)} className="card max-w-full px-2 py-2 text-sm">
           <option value="">All shows</option>
           {shows.map((s) => (
             <option key={s.id} value={s.id}>
@@ -271,14 +272,20 @@ export default function SearchPage() {
               meaning index {Math.round(((result.indexed ?? 0) / (result.indexTotal || 1)) * 100)}% built
             </span>
           )}
-          <button className="link" onClick={saveCurrentSearch}>
-            Save this search
-          </button>
-          <span>
-            Export: <a className="link" href={exportUrl("md")}>MD</a> ·{" "}
-            <a className="link" href={exportUrl("csv")}>CSV</a> ·{" "}
-            <a className="link" href={exportUrl("json")}>JSON</a>
-          </span>
+          {/* Saving searches and file exports are writes/downloads that live on
+              the home app, not in the read-only mirror. */}
+          {!staticMode && (
+            <button className="link" onClick={saveCurrentSearch}>
+              Save this search
+            </button>
+          )}
+          {!staticMode && (
+            <span>
+              Export: <a className="link" href={exportUrl("md")}>MD</a> ·{" "}
+              <a className="link" href={exportUrl("csv")}>CSV</a> ·{" "}
+              <a className="link" href={exportUrl("json")}>JSON</a>
+            </span>
+          )}
         </div>
       )}
 

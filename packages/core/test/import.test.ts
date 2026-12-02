@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { importVault } from "../src/import.ts";
+import { listenHistory } from "../src/library.ts";
 import { openDb } from "../src/db.ts";
 import type { DatabaseSync } from "node:sqlite";
 
@@ -114,6 +115,64 @@ describe("importVault", () => {
     expect(report.episodesArchived).toBe(1);
     expect(counts().flaggedEpisodes).toBe(1);
     expect(counts().episodes).toBe(8); // still in the database
+  });
+
+  it("flags the old episode when Snipd re-issues a file under a new episode id", () => {
+    importVault(db, vaultDir);
+    const file = join(vaultDir, "The Example Interview Show", "Building Better Habits.md");
+    const original = readFileSync(file, "utf8");
+    const oldEpisode = original.match(/^episode_url:.*episode\/([0-9a-f-]{36})/m)![1];
+    // New episode URL, and one snip re-issued under a new id (both seen in real exports).
+    writeFileSync(
+      file,
+      original
+        .replace(/^(episode_url:.*episode\/)[0-9a-f-]{36}/m, "$19a9a9a9a-0000-4000-8000-000000000001")
+        .replace("02020202-0303-0404-0505-060606060606", "9b9b9b9b-0000-4000-8000-000000000002")
+    );
+    const report = importVault(db, vaultDir);
+    expect(report.episodesArchived).toBe(1);
+    expect(report.snipsArchived).toBe(1);
+    const live = db
+      .prepare("SELECT COUNT(*) c FROM episodes WHERE archived = 0 AND title = 'Building Better Habits'")
+      .get() as { c: number };
+    expect(live.c).toBe(1); // shown once, not twice
+    const old = db.prepare("SELECT archived FROM episodes WHERE id = ?").get(oldEpisode) as { archived: number };
+    expect(old.archived).toBe(1); // still in the database, flagged
+    const stale = db
+      .prepare("SELECT archived FROM snips WHERE id = '02020202-0303-0404-0505-060606060606'")
+      .get() as { archived: number };
+    expect(stale.archived).toBe(1);
+    expect(counts().flaggedSnips).toBe(1); // the snip that kept its id moved to the new episode, live
+
+    // Snipd going back to the old id restores the old row (self-healing).
+    writeFileSync(file, original);
+    importVault(db, vaultDir);
+    expect((db.prepare("SELECT archived FROM episodes WHERE id = ?").get(oldEpisode) as { archived: number }).archived).toBe(0);
+    expect(counts().flaggedSnips).toBe(1); // now the re-issued snip is the one missing
+  });
+
+  it("listen history: every episode once, oldest first, kept after leaving the vault", () => {
+    importVault(db, vaultDir);
+    const history = listenHistory(db);
+    // 8 fixture files, but the broken-YAML one has no snips: nothing was heard.
+    expect(history).toHaveLength(7);
+    const dates = history.map((h) => h.date).filter((d): d is string => d !== null);
+    expect(dates).toEqual([...dates].sort());
+    expect(history.every((h) => h.showTitle && h.title && h.snips > 0)).toBe(true);
+
+    // Snipd re-issues an episode under a new id: still one listen, not two.
+    const file = join(vaultDir, "The Example Interview Show", "Building Better Habits.md");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(/^(episode_url:.*episode\/)[0-9a-f-]{36}/m, "$19a9a9a9a-0000-4000-8000-000000000001")
+    );
+    importVault(db, vaultDir);
+    expect(listenHistory(db).filter((h) => h.title === "Building Better Habits")).toHaveLength(1);
+
+    // Gone from the vault entirely: it was still listened to.
+    rmSync(join(vaultDir, "Daily Example Devotional"), { recursive: true });
+    importVault(db, vaultDir);
+    expect(listenHistory(db)).toHaveLength(7);
   });
 
   it("tolerates user edits appended between snips (append-mode)", () => {

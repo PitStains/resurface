@@ -15,6 +15,31 @@ Your Snipd vault is opened **read-only**. The database, backups and model cache 
 Because it binds to localhost with no authentication, treat anyone with an account on your machine as
 having full access to your library.
 
+## The one exception: the remote mirror
+
+Everything above describes the app as it runs by default: local, on localhost, nothing leaving the
+machine. The optional **read-only mirror** (INSTALL.md) is the single deliberate exception, and it is
+worth stating plainly.
+
+When you publish a mirror, a read-only copy of your library — your real snips, their notes and
+transcripts — is uploaded to **Cloudflare Pages**. It is encrypted in transit and at rest by
+Cloudflare, and Cloudflare, as the host, can read it. Access to it is gated by a **Cloudflare Access**
+application that you configure to allow only your own identity; without that Access application in
+front of the project, a `*.pages.dev` URL is reachable by anyone, so the setup steps treat it as
+mandatory and tell you to verify a private window is blocked.
+
+Two things keep this honest:
+
+- **Nothing personal reaches git.** The mirror is built under `%LOCALAPPDATA%\Resurface\mirror`, outside
+  the repository, and published by **Direct Upload** (`wrangler pages deploy`) — never a git push. The
+  Pages project is not connected to the repository, so there is no path by which a snip becomes a
+  commit. `publish-mirror.ps1` refuses to run if its output folder resolves inside the work tree.
+- **It is opt-in and off by default.** No mirror exists until you run the publish tool, and it uploads
+  only when you pass `-Deploy`.
+
+If hosting your snips on Cloudflare behind a login is not acceptable to you, do not publish a mirror.
+The always-local app loses nothing by it.
+
 ## Known advisories in dependencies
 
 Re-checked with `npm audit` at **v0.12.4 (2026-07-27)**: 4 open — 2 moderate, 2 high. Reported as they

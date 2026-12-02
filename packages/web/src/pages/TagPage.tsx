@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type Tag, type TagSnip } from "../api.ts";
+import { api, staticMode, type Tag, type TagSnip } from "../api.ts";
 import SnipCard from "../components/SnipCard.tsx";
 import { fmtDate } from "../format.ts";
 
@@ -34,12 +34,16 @@ export default function TagPage() {
           <button className="card px-2 py-1 text-sm" onClick={() => setOrder(order === "desc" ? "asc" : "desc")}>
             {order === "desc" ? "Newest first ↓" : "Oldest first ↑"}
           </button>
-          <Link className="card link px-2 py-1 text-sm" to={`/search?tags=${encodeURIComponent(key)}`}>
-            Search within
-          </Link>
-          <a className="card link px-2 py-1 text-sm" href={`/api/export/tag/${encodeURIComponent(key)}`}>
-            Export .md
-          </a>
+          {!staticMode && (
+            <Link className="card link px-2 py-1 text-sm" to={`/search?tags=${encodeURIComponent(key)}`}>
+              Search within
+            </Link>
+          )}
+          {!staticMode && (
+            <a className="card link px-2 py-1 text-sm" href={`/api/export/tag/${encodeURIComponent(key)}`}>
+              Export .md
+            </a>
+          )}
         </div>
       </div>
       <p className="muted mb-4 text-xs">

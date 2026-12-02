@@ -57,6 +57,7 @@ import {
   getWrapped,
   hybridSearch,
   hydrateSnips,
+  listenHistory,
   snipDetail,
   importVault,
   invalidateMatrix,
@@ -451,6 +452,7 @@ app.get("/api/episodes/:id", (c) => {
   return ep ? c.json(ep) : c.json({ error: "not found" }, 404);
 });
 app.get("/api/recent", (c) => c.json(getRecent(db, clampNum(c.req.query("limit"), 12, 1, 100))));
+app.get("/api/history", (c) => c.json(listenHistory(db)));
 
 /**
  * Query numbers arrive as text and cannot be trusted. Unclamped, `limit=-5`

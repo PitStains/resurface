@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, postJson, type BookmarkType } from "./api.ts";
+import { api, postJson, staticMode, type BookmarkType } from "./api.ts";
 
 /**
  * Terminology: ⭐ "Favorites" come from the Snipd app via the export (read-only
@@ -33,6 +33,7 @@ export function BookmarksProvider({ children }: { children: ReactNode }) {
 
   const has = (type: BookmarkType, id: string) => sets[type].has(id);
   const toggle = (type: BookmarkType, id: string) => {
+    if (staticMode) return; // the mirror is a read-only snapshot
     const on = !sets[type].has(id);
     setSets((prev) => {
       const next = { ...prev, [type]: new Set(prev[type]) };
@@ -54,10 +55,19 @@ export function BookmarksProvider({ children }: { children: ReactNode }) {
 
 export const useBookmarks = () => useContext(Ctx);
 
-/** In-app bookmark toggle (🔖). */
+/** In-app bookmark toggle (🔖). Read-only in the mirror: a badge, not a button. */
 export function Bookmark({ type, id, size = "text-base" }: { type: BookmarkType; id: string; size?: string }) {
   const { has, toggle } = useBookmarks();
   const on = has(type, id);
+  if (staticMode) {
+    // Nothing to toggle in a snapshot — show the star only where one was set,
+    // as an inert badge, so the state is visible but not editable.
+    return on ? (
+      <span className={`${size} leading-none`} title={`Bookmarked ${type} (read-only in the mirror)`}>
+        🔖
+      </span>
+    ) : null;
+  }
   return (
     <button
       onClick={(e) => {

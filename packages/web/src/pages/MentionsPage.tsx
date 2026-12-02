@@ -81,7 +81,7 @@ export default function MentionsPage() {
           ? filteredBooks.map((b) => (
               <div key={b.id} className="card">
                 <button
-                  className="flex w-full items-baseline gap-2 p-3 text-left"
+                  className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 p-3 text-left"
                   onClick={() => setOpen(open === b.id ? null : b.id)}
                 >
                   <span className="text-sm font-medium">{b.title}</span>
@@ -101,7 +101,7 @@ export default function MentionsPage() {
           : filteredPeople.map((p) => (
               <div key={p.id} className="card">
                 <button
-                  className="flex w-full items-baseline gap-2 p-3 text-left"
+                  className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 p-3 text-left"
                   onClick={() => setOpen(open === p.id ? null : p.id)}
                 >
                   <span className="text-sm font-medium">{p.name}</span>

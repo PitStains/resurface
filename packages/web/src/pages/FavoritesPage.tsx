@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type BookmarkType, type TimelineEntry } from "../api.ts";
+import { api, staticMode, type BookmarkType, type TimelineEntry } from "../api.ts";
 import TagChip from "../components/TagChip.tsx";
 import SnipDetails from "../components/SnipDetails.tsx";
 import { Bookmark, MissingBadge, useBookmarks } from "../favorites.tsx";
@@ -159,9 +159,11 @@ export default function FavoritesPage() {
           <button className="card px-2 py-1 text-sm" onClick={() => setOrder(order === "desc" ? "asc" : "desc")}>
             {order === "desc" ? "Newest first ↓" : "Oldest first ↑"}
           </button>
-          <a className="card px-2 py-1 text-sm link" href="/api/export/favorites">
-            Export .md
-          </a>
+          {!staticMode && (
+            <a className="card px-2 py-1 text-sm link" href="/api/export/favorites">
+              Export .md
+            </a>
+          )}
         </div>
       </div>
       <p className="muted mb-4 text-xs">

@@ -1,3 +1,5 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DatabaseSync } from "node:sqlite";
@@ -89,6 +91,30 @@ describe("embedAll", () => {
     expect(status.pending).toBe(4);
     await embedAll(db, stubEmbedder); // resumes the rest
     expect(embedStatus(db).pending).toBe(0);
+  });
+
+  it("re-embeds a snip whose text changed on re-import, and only that snip", async () => {
+    const vault = mkdtempSync(join(tmpdir(), "resurface-embed-"));
+    try {
+      cpSync(FIXTURES, vault, { recursive: true });
+      const own = openDb(":memory:");
+      importVault(own, vault);
+      await embedAll(own, stubEmbedder);
+      expect(embedStatus(own).pending).toBe(0);
+
+      // A forced re-parse of unchanged files must not throw vectors away.
+      importVault(own, vault, { force: true });
+      expect(embedStatus(own).pending).toBe(0);
+
+      const file = join(vault, "The Example Interview Show", "Sectioned Notes Episode.md");
+      writeFileSync(file, readFileSync(file, "utf8").replace("**2. Main Theme**", "**2. Main Theme, revised**"));
+      importVault(own, vault);
+      expect(embedStatus(own).pending).toBe(1);
+      expect((await embedAll(own, stubEmbedder)).embedded).toBe(1);
+      own.close();
+    } finally {
+      rmSync(vault, { recursive: true, force: true });
+    }
   });
 });
 

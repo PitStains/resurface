@@ -8,7 +8,7 @@ const UUID_RE = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-
  * Bump when parsing behavior changes: makes the importer re-parse files whose
  * content hash is unchanged but whose previous parse used older logic.
  */
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 4;
 
 /** CP1252's 27 characters above U+00FF, mapped back to their single bytes. */
 const CP1252_REVERSE: Record<string, number> = {
@@ -140,6 +140,22 @@ function isSnipBoundary(lines: string[], i: number): boolean {
   return false;
 }
 
+/**
+ * The H2 sections the Snipd export template itself writes, other than
+ * "## Snips". Only these end the snips region. AI notes inside a snip use H2s of
+ * their own ("## **2. Main Theme**", "## 3. Core Frameworks"); treating every H2
+ * as a section break cut those notes off after their first heading.
+ */
+const TEMPLATE_SECTION_RE = /^##\s+Episode metadata\s*$/i;
+
+/**
+ * The line Snipd appends after the last snip of every export ("Created with
+ * [Snipd](https://www.snipd.com) | Highlight & Take Notes from Podcasts"). It
+ * ends the snips region; read as body text it became the tail of every
+ * episode's last transcript and matched searches for "notes" or "podcasts".
+ */
+const TEMPLATE_FOOTER_RE = /^Created with \[Snipd\]\(https?:\/\/(?:www\.)?snipd\.com[^)]*\)/i;
+
 /** Split the "## Snips" region into blocks, one per snip heading. */
 function splitSnipBlocks(body: string): SnipBlock[] {
   const lines = body.split(/\r?\n/);
@@ -148,8 +164,8 @@ function splitSnipBlocks(body: string): SnipBlock[] {
   let heading = "";
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^##\s+\S/.test(line) && !/^###/.test(line) && !/^##\s+Snips\s*$/.test(line)) {
-      // A different H2 section ends the snips region.
+    if (TEMPLATE_SECTION_RE.test(line) || TEMPLATE_FOOTER_RE.test(line)) {
+      // A different template section, or the export footer, ends the snips region.
       if (current) blocks.push({ headingLine: heading, body: current.join("\n") });
       current = null;
       continue;

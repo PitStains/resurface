@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, postJson, type MapPoint, type SearchHit, type Topic, type TopicsStatus } from "../api.ts";
+import { api, postJson, staticMode, type MapPoint, type SearchHit, type Topic, type TopicsStatus } from "../api.ts";
 import SnipCard from "../components/SnipCard.tsx";
 
 /**
@@ -145,14 +145,16 @@ export default function MapPage() {
               Building… {status.job.phase} {status.job.total > 1 && `${status.job.done}/${status.job.total}`}
             </span>
           ) : (
-            <button
-              className="card px-2 py-1 hover:opacity-80 disabled:opacity-50"
-              onClick={build}
-              disabled={busy || noVectors}
-              title={noVectors ? "Build the meaning index on the dashboard first" : undefined}
-            >
-              {ready ? "Rebuild topics" : "Build topics"}
-            </button>
+            !staticMode && (
+              <button
+                className="card px-2 py-1 hover:opacity-80 disabled:opacity-50"
+                onClick={build}
+                disabled={busy || noVectors}
+                title={noVectors ? "Build the meaning index on the dashboard first" : undefined}
+              >
+                {ready ? "Rebuild topics" : "Build topics"}
+              </button>
+            )
           )}
           <Link to="/topics" className="link">
             Topic list →

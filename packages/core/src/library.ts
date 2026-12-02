@@ -70,6 +70,42 @@ export function getEpisode(db: DatabaseSync, id: string) {
   return { ...episode, snips, guests, books };
 }
 
+export interface HistoryEntry {
+  id: string;
+  title: string;
+  showId: string;
+  showTitle: string;
+  /** The day the episode was last snipped (YYYY-MM-DD), or null if the export gave none. */
+  date: string | null;
+  snips: number;
+}
+
+/**
+ * Every episode listened to, oldest first. Snipd exports no play history, so an
+ * episode is dated by the day it was last snipped, the same date every other
+ * view uses. Episodes gone from the vault stay (they were still listened to),
+ * except the old row of an episode Snipd re-issued under a new id: its file now
+ * belongs to the live row, and listing both would count one listen twice. That
+ * is matched by file, not title, since series reuse titles ("Q&A", "Vos
+ * Group") for genuinely different episodes. Undated episodes come last.
+ */
+export function listenHistory(db: DatabaseSync): HistoryEntry[] {
+  return db
+    .prepare(
+      `SELECT e.id, e.title, s.id AS showId, s.title AS showTitle,
+              e.last_snip_date AS date, COUNT(sn.id) AS snips
+       FROM episodes e
+       JOIN shows s ON s.id = e.show_id
+       JOIN snips sn ON sn.episode_id = e.id
+       WHERE e.archived = 0
+          OR NOT EXISTS (SELECT 1 FROM episodes live
+                         WHERE live.file_path = e.file_path AND live.archived = 0)
+       GROUP BY e.id
+       ORDER BY e.last_snip_date IS NULL, e.last_snip_date ASC, e.export_date ASC, s.title, e.title`
+    )
+    .all() as unknown as HistoryEntry[];
+}
+
 /** Most recently active episodes — the dashboard's "recently added" feed. */
 export function getRecent(db: DatabaseSync, limit = 12) {
   return db

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { embeddingText } from "./embeddings.ts";
 import { PARSER_VERSION, parseEpisodeFile, sha1 } from "./parser.ts";
 import { setSnipTags } from "./tags.ts";
 import { classifyAll } from "./snipkind.ts";
@@ -155,6 +156,24 @@ export function importVault(
         // so untagging in Snipd propagates here; snips missing from the vault
         // keep their last-known tags (never-delete).
         setSnipTags(db, s.id, s.tags);
+        // A vector stands for the text it was made from. When a re-parse changes
+        // that text (an edited note, or a parser fix that recovers a cut-off
+        // one), the old vector describes a different snip. Vectors are derived
+        // data, so drop it; the top-up after sync embeds the snip again.
+        if (existing.has(s.id)) {
+          const textHash = sha1(
+            embeddingText({
+              id: s.id,
+              title: s.title,
+              summary_md: s.summaryMd,
+              quote_text: s.quoteText,
+              transcript_md: s.transcriptMd,
+              show_title: ep.showTitle,
+              episode_title: ep.title,
+            })
+          );
+          db.prepare("DELETE FROM snip_vectors WHERE snip_id = ? AND text_hash != ?").run(s.id, textHash);
+        }
       }
       // Some feeds export episode_duration_minutes: 0 — fall back to the furthest
       // snip end so estimated hours aren't undercounted.
@@ -171,6 +190,21 @@ export function importVault(
           db.prepare("UPDATE snips SET archived = 1 WHERE id = ?").run(id);
           report.snipsArchived++;
         }
+      }
+      // Snipd sometimes re-issues an episode under a new share URL, so the same
+      // file now parses to a new episode id. The old row is no longer in the
+      // vault: flag it and whatever snips didn't move to the new episode (never
+      // delete), exactly as if its file had disappeared, or the library shows
+      // the episode twice. If the old episode turns up in a file of its own,
+      // that file's import un-flags it.
+      const displaced = db
+        .prepare("SELECT id FROM episodes WHERE file_path = ? AND id != ? AND archived = 0")
+        .all(relPath, ep.id) as { id: string }[];
+      for (const { id: oldId } of displaced) {
+        db.prepare("UPDATE episodes SET archived = 1 WHERE id = ?").run(oldId);
+        const r = db.prepare("UPDATE snips SET archived = 1 WHERE episode_id = ? AND archived = 0").run(oldId);
+        report.episodesArchived++;
+        report.snipsArchived += Number(r.changes);
       }
       db.exec("COMMIT");
       report.filesParsed++;

@@ -1,7 +1,7 @@
 {
   "name": "resurface-monorepo",
   "private": true,
-  "version": "0.12.7",
+  "version": "0.13.0",
   "description": "A local-first second brain for Snipd podcast notes: stats, hybrid search, Q&A with citations, topics and resurfacing.",
   "license": "MIT",
   "repository": {

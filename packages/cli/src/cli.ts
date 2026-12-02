@@ -1,17 +1,21 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   CONFIG_PATH,
   DATA_DIR,
   DB_PATH,
   detectVaults,
+  exportMirror,
   importVault,
   loadConfig,
   openDb,
   renderImportReport,
   saveConfig,
 } from "@resurface/core";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 function fail(msg: string): never {
   console.error(`\n[resurface] ${msg}`);
@@ -107,6 +111,53 @@ async function cmdImport(args: string[]) {
   }
 }
 
+/**
+ * Build the read-only static mirror (docs/static-mirror-plan.md, Phase A).
+ *
+ * Reads the live database WITHOUT taking the writer lock (migrate:false, the
+ * same read-only attach the query worker uses) and writes a self-contained data
+ * folder — precomputed JSON plus per-episode/per-snip content bundles — under
+ * DATA_DIR, outside the repo. The static web build and `publish-mirror.ps1`
+ * turn that into a deployable site; nothing here touches the vault or git.
+ */
+function cmdExportMirror(args: string[]) {
+  const dbPath = getFlag(args, "--db") ?? DB_PATH;
+  const outDir = getFlag(args, "--out") ?? join(DATA_DIR, "mirror");
+  if (!existsSync(dbPath)) fail(`no database at ${dbPath} — run an import first.`);
+
+  const version = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
+  const changelogPath = join(ROOT, "CHANGELOG.json");
+  const modelDir = join(dirname(dbPath), "models");
+
+  console.log(`[resurface] db:  ${dbPath}`);
+  console.log(`[resurface] out: ${outDir}`);
+  const db = openDb(dbPath, { migrate: false }); // read-only attach: no lock, no DDL
+  const t0 = Date.now();
+  const result = exportMirror(db, outDir, { version, changelogPath, modelDir });
+  db.close();
+  const secs = ((Date.now() - t0) / 1000).toFixed(1);
+
+  const { counts, db: dbInfo, vectors, modelBundled } = result.manifest;
+  console.log(
+    `[resurface] mirror built in ${secs}s — ${result.files} files, ${(result.bytes / 1024 / 1024).toFixed(1)} MiB`
+  );
+  console.log(
+    `[resurface] contents: ${counts.shows} shows · ${counts.episodes} episodes · ${counts.snips} snips`
+  );
+  console.log(
+    `[resurface] search:   ` +
+      (dbInfo ? `keyword DB ${(dbInfo.databaseLengthBytes / 1024 / 1024).toFixed(0)} MiB (-> R2)` : "no keyword DB") +
+      ` · ` +
+      (vectors ? `${vectors.count.toLocaleString()} vectors` : "no vectors (meaning search off)") +
+      ` · ` +
+      (modelBundled ? "model bundled" : "model NOT bundled (meaning search off)")
+  );
+  if (dbInfo)
+    console.log(
+      `[resurface] upload the ${dbInfo.parts.length} DB part(s) in ${outDir}\\r2 to R2 (the publish script does this).`
+    );
+}
+
 function cmdDoctor() {
   console.log(`node:        ${process.version}`);
   console.log(`data dir:    ${DATA_DIR}${existsSync(DATA_DIR) ? "" : " (will be created)"}`);
@@ -144,7 +195,12 @@ switch (cmd) {
   case "doctor":
     run(() => cmdDoctor());
     break;
+  case "export:mirror":
+    run(() => cmdExportMirror(rest));
+    break;
   default:
-    console.log("Usage: resurface <import|doctor> [--vault <path>] [--db <path>] [--no-open] [--full]");
+    console.log(
+      "Usage: resurface <import|doctor|export:mirror> [--vault <path>] [--db <path>] [--out <dir>] [--no-open] [--full]"
+    );
     process.exit(cmd ? 1 : 0);
 }

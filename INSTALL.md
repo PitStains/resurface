@@ -72,6 +72,87 @@ If you'd rather not autostart, just double-click `Start Resurface.bat` when you 
 
 None of this is in the repository, and none of it leaves your machine.
 
+## Remote mirror (optional, read-only)
+
+You can publish a **read-only copy** of your library that stays reachable from your phone or a
+laptop **even when the PC is off** — stats, Wrapped, the map, browsing with full transcripts, and
+**search** (keyword, meaning, and smart, all running in your browser). It is a snapshot of the last
+publish, not live: the banner says "Mirror · as of &lt;date&gt;". Ask, review, bookmarking and sync
+stay on the home app; the mirror hides them. Everything used here is free — Cloudflare Pages,
+Cloudflare Access (up to 50 users), and Wrangler are all free/OSS.
+
+Search needs no server: keyword search runs SQLite (with the FTS5 index) compiled to WebAssembly,
+fetching only the database pages a query touches over HTTP range requests, and meaning/smart search
+run the same embedding model and vectors locally in the browser. The first meaning/smart search of a
+session downloads the model and vectors once (~60 MiB, then cached); browsing and keyword search stay
+light. The search database is served from **Cloudflare R2** (also free) rather than Pages, because
+Pages static files can't answer range requests — a small Pages Function reads byte ranges out of R2
+behind the same Access login (see the one-time R2 step below).
+
+This is the one place the "nothing leaves your machine" promise is relaxed: your snips are hosted on
+Cloudflare and protected by your Access login. Read the boundary in [SECURITY.md](SECURITY.md) before
+you decide to use it.
+
+### One-time Cloudflare setup (done once, by hand — not automated)
+
+Account security is yours to configure, deliberately, so the tooling does not touch it:
+
+1. **Log in to Cloudflare from this machine:**
+
+   ```bash
+   npx wrangler login
+   ```
+
+2. **Create the Pages project.** Pick a name of your own. It becomes your `<name>.pages.dev` hostname,
+   so something not easily guessed is better. The first deploy creates the project for you, or make an
+   empty one in the Cloudflare dashboard (Workers &amp; Pages → Create → Pages → Direct Upload).
+3. **Put Cloudflare Access in front of it — this is mandatory.** A `*.pages.dev` URL is otherwise
+   reachable by anyone. In the Cloudflare **Zero Trust** dashboard → **Access → Applications → Add an
+   application → Self-hosted**, set the application domain to your project's `<name>.pages.dev`
+   hostname, then add a policy: **Action = Allow**, **Include = Emails →** your own address (Cloudflare
+   emails a one-time PIN), or a Google/GitHub login if you prefer.
+4. **Confirm it is locked.** Open the `*.pages.dev` URL in a private window — you must be stopped at a
+   Cloudflare login before you ever see a snip. If you are not, the Access application is not attached
+   correctly; fix it before publishing anything real.
+5. **Create an R2 bucket for the search database and bind it.** Search reads a SQLite file over HTTP
+   range requests, which **Cloudflare Pages static files do not support** (they return the whole file);
+   R2 does, so the database lives there and a Pages Function range-serves it. In the Cloudflare
+   dashboard: **R2 → Create bucket**, with a name of your own (enabling R2 is free for this usage,
+   though Cloudflare may ask for a card on file). Then bind it to the Pages project: **Workers &amp; Pages
+   → your project → Settings → Functions → R2 bindings → Add binding**, with
+   **Variable name `MIRROR_DB`** pointing at that bucket. Without this, browse still works but search
+   returns nothing.
+
+### Publishing (after each sync, whenever you like)
+
+The first upload needs your project and bucket names, once, from a terminal:
+
+```bash
+.\publish-mirror.ps1 -Deploy -Project <your pages project> -Bucket <your r2 bucket>
+```
+
+They are saved to `%LOCALAPPDATA%\Resurface\mirror-cloudflare.json`, outside the repo, so your
+hostname never ends up in git. After that, double-click **`Publish Mirror.bat`** and answer the upload
+prompt, or:
+
+```bash
+.\publish-mirror.ps1            # build the mirror locally and stop
+.\publish-mirror.ps1 -Deploy    # build and upload to Cloudflare Pages
+```
+
+It builds the mirror under `%LOCALAPPDATA%\Resurface\mirror` (outside the repo — your snips can never
+reach a commit). On `-Deploy` it uploads the search database to your R2 bucket (`wrangler r2 object
+put`, in 128 MiB parts because wrangler caps one object at 300 MiB), removes it from the folder, then
+uploads the rest with `wrangler pages deploy` (**Direct Upload, never a git connection**). Once the new
+site is up it deletes the previous publish's database parts from R2, so the bucket holds one copy. The
+script refuses to run if the database is missing or if the output folder would land inside the git work
+tree. Without `-Deploy` it builds and stops so you can inspect the folder first. Passing `-Project` or
+`-Bucket` again replaces the saved names.
+
+The mirror trails the library, so publish again after a sync when you want the phone copy current. You
+can automate that with a Windows Scheduled Task that runs `publish-mirror.ps1 -Deploy`, once the
+one-time setup above is in place.
+
 ## Settings worth knowing
 
 `config.json` accepts:

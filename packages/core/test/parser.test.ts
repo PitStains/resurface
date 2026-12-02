@@ -165,3 +165,73 @@ describe("parseEpisodeFile — mojibake + outline headings inside snip body", ()
     expect(ep.snips[0].summaryMd).toContain("Outline headings must not be mistaken");
   });
 });
+
+describe("parseEpisodeFile — H1/H2 headings inside a snip's AI note", () => {
+  // Invented text; only the shape matters. Notes written with Snipd's chat use
+  // `# **Title**` and `## **1. Section**` headings, which once ended the snips
+  // region and left the note as just its title line.
+  const raw = [
+    "---",
+    "episode_title: Example Episode",
+    "show_title: Example Show",
+    'episode_url: "https://share.snipd.com/episode/00000000-0000-4000-8000-000000000001"',
+    "---",
+    "# Example Episode",
+    "",
+    "## Episode metadata",
+    "- Episode title: Example Episode",
+    "- Duration: 10:00",
+    "",
+    "## Snips",
+    "",
+    "### ⭐ [Whole Episode Notes](https://share.snipd.com/snip/00000000-0000-4000-8000-000000000002) [[chat]]",
+    "",
+    "🎧 00:00 - 10:00 (10:00)",
+    "",
+    "# **Whole Episode Notes**",
+    "",
+    "## **1. Title, Speaker, Guests**",
+    "",
+    "- **Speaker:** A. Speaker",
+    "",
+    "## **2. Main Theme**",
+    "",
+    "The main theme paragraph survives.",
+    "",
+    "## 3. Core Frameworks",
+    "",
+    "Plain numbered H2s survive too.",
+    "",
+    "---",
+    "",
+    "### [A Later Snip](https://share.snipd.com/snip/00000000-0000-4000-8000-000000000003)",
+    "",
+    "🎧 02:00 - 03:00 (01:00)",
+    "",
+    "- A bullet in the later snip.",
+    "",
+    "#### 📚 Transcript",
+    "",
+    "**A. Speaker:** The last words of the episode.",
+    "",
+    "---",
+    "",
+    "Created with [Snipd](https://www.snipd.com) | Highlight & Take Notes from Podcasts",
+  ].join("\n");
+  const ep = parseEpisodeFile(raw, "Example Show/Example Episode.md");
+
+  it("keeps every section of the note", () => {
+    const s = ep.snips[0].summaryMd ?? "";
+    expect(s).toContain("## **2. Main Theme**");
+    expect(s).toContain("The main theme paragraph survives.");
+    expect(s).toContain("Plain numbered H2s survive too.");
+  });
+  it("still splits the following snip and stops at the template's own section", () => {
+    expect(ep.snips.map((x) => x.title)).toEqual(["Whole Episode Notes", "A Later Snip"]);
+    expect(ep.snips[0].tags).toEqual(["chat"]);
+    expect(ep.snips[1].summaryMd).toBe("- A bullet in the later snip.");
+  });
+  it("leaves Snipd's export footer out of the last snip", () => {
+    expect(ep.snips[1].transcriptMd).toBe("**A. Speaker:** The last words of the episode.");
+  });
+});

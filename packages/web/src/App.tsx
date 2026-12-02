@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
-import { api, postSync, type ChangelogEntry, type Meta } from "./api.ts";
+import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { api, postSync, staticMode, type ChangelogEntry, type Meta } from "./api.ts";
 import AskPage from "./pages/AskPage.tsx";
 import ReviewPage from "./pages/ReviewPage.tsx";
 import DigestPage from "./pages/DigestPage.tsx";
@@ -8,6 +8,7 @@ import CategoriesPage from "./pages/CategoriesPage.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
 import EpisodePage from "./pages/EpisodePage.tsx";
 import FavoritesPage from "./pages/FavoritesPage.tsx";
+import HistoryPage from "./pages/HistoryPage.tsx";
 import Library from "./pages/Library.tsx";
 import MapPage from "./pages/MapPage.tsx";
 import MentionsPage from "./pages/MentionsPage.tsx";
@@ -18,6 +19,7 @@ import TagsPage from "./pages/TagsPage.tsx";
 import TopicsPage from "./pages/TopicsPage.tsx";
 import WrappedPage from "./pages/Wrapped.tsx";
 import ServerBanner from "./components/ServerBanner.tsx";
+import MirrorBanner from "./components/MirrorBanner.tsx";
 import SetupScreen from "./components/SetupScreen.tsx";
 import WhatsNew from "./components/WhatsNew.tsx";
 import { BookmarksProvider } from "./favorites.tsx";
@@ -36,8 +38,18 @@ const primaryNav = [
   { to: "/digest", label: "This week" },
 ];
 
+// The mirror keeps Dashboard and Search (keyword runs from the slim DB in the
+// browser; meaning/smart light up when the vectors and model are bundled). Ask,
+// Review, sync and settings are writes or LLM features that belong on the home
+// app, so they drop out of the top row.
+const staticPrimaryNav = [
+  { to: "/", label: "Dashboard" },
+  { to: "/search", label: "Search" },
+];
+
 const browseNav = [
   { to: "/library", label: "Library" },
+  { to: "/history", label: "History" },
   { to: "/favorites", label: "Starred" },
   { to: "/tags", label: "Tags" },
   { to: "/mentions", label: "Mentions" },
@@ -116,6 +128,7 @@ export default function App() {
         Skip to content
       </a>
       <ServerBanner />
+      <MirrorBanner />
       {/* Two rows of navigation wrap to ~220px on a phone, so it only sticks
           where it costs little; on a narrow screen it scrolls away instead of
           holding a quarter of the viewport. */}
@@ -127,7 +140,7 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="text-lg font-semibold tracking-tight">Resurface</span>
             <nav aria-label="Main" className="flex flex-wrap gap-1">
-              {(needsSetup ? [] : primaryNav).map((n) => (
+              {(needsSetup ? [] : staticMode ? staticPrimaryNav : primaryNav).map((n) => (
                 <NavLink
                   key={n.to}
                   to={n.to}
@@ -143,7 +156,8 @@ export default function App() {
             </nav>
             <div className="ml-auto flex items-center gap-3 text-sm">
               {syncMsg && <span className="muted">{syncMsg}</span>}
-              {!needsSetup && (
+              {/* Sync is a write against the live vault — no place in the mirror. */}
+              {!needsSetup && !staticMode && (
                 <button
                   onClick={handleSync}
                   disabled={syncing}
@@ -191,8 +205,8 @@ export default function App() {
         <BookmarksProvider>
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/search" element={<SearchPage />} />
             <Route path="/library" element={<Library />} />
+            <Route path="/history" element={<HistoryPage />} />
             <Route path="/shows/:id" element={<ShowPage />} />
             <Route path="/episodes/:id" element={<EpisodePage />} />
             <Route path="/favorites" element={<FavoritesPage />} />
@@ -200,12 +214,15 @@ export default function App() {
             <Route path="/tags/:key" element={<TagPage />} />
             <Route path="/topics" element={<TopicsPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
-            <Route path="/ask" element={<AskPage />} />
-            <Route path="/review" element={<ReviewPage />} />
-            <Route path="/digest" element={<DigestPage />} />
             <Route path="/map" element={<MapPage />} />
             <Route path="/mentions" element={<MentionsPage />} />
             <Route path="/wrapped" element={<WrappedPage />} />
+            {/* Search works in the mirror (keyword always, meaning when bundled).
+                Ask, Review and the weekly digest stay on the home app. */}
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/ask" element={staticMode ? <NotInMirror /> : <AskPage />} />
+            <Route path="/review" element={staticMode ? <NotInMirror /> : <ReviewPage />} />
+            <Route path="/digest" element={staticMode ? <NotInMirror /> : <DigestPage />} />
           </Routes>
         </BookmarksProvider>
         )}
@@ -221,6 +238,21 @@ export default function App() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** Placeholder for pages that only exist on the live app, reached by direct URL. */
+function NotInMirror() {
+  return (
+    <div className="card mx-auto max-w-lg p-8 text-center">
+      <h1 className="mb-1 text-lg font-semibold">Not in the mirror</h1>
+      <p className="muted text-sm">
+        This is a read-only snapshot. Search, Ask, Review and the weekly digest live on the home app.
+      </p>
+      <Link to="/" className="link mt-3 inline-block text-sm">
+        Back to the dashboard →
+      </Link>
     </div>
   );
 }

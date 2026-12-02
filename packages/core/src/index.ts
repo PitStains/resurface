@@ -21,3 +21,4 @@ export * from "./digest.ts";
 export * from "./backup.ts";
 export * from "./exports.ts";
 export * from "./notebooklm.ts";
+export * from "./mirror.ts";

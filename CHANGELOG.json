@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.13.0",
+    "date": "2026-12-02",
+    "changes": [
+      "New History page: every episode you've listened to, by date, as podcast and episode title",
+      "Optional read-only mirror of your library on Cloudflare, reachable from a phone when the PC is off: stats, Wrapped, the map, browsing with full transcripts, and keyword, meaning and smart search running in the browser. Set-up and the privacy trade-off are in INSTALL.md and SECURITY.md",
+      "Notes written with Snipd's chat no longer import as nearly empty snips, and Snipd's footer no longer ends up in the last snip of every episode",
+      "A snip whose text changes is re-embedded, so meaning search no longer uses its old wording",
+      "An episode Snipd re-issued under a new link no longer shows up twice",
+      "Notes now render all heading levels, italics and quote lines",
+      "Every page fits a phone screen; several grids used to overflow it"
+    ],
+    "whatToTest": [
+      "Press Sync once: the parser changed, so your library re-reads itself (about a minute) and changed snips are re-embedded",
+      "Open History and check a few recent episodes",
+      "Open a snip you wrote with Snipd's chat and check its full note shows"
+    ]
+  },
+  {
     "version": "0.12.7",
     "date": "2026-07-27",
     "changes": [

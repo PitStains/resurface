@@ -163,7 +163,7 @@ export default function WrappedPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Stat value={String(w.longestStreak)} label="longest daily streak" hint="Consecutive days with a snip" />
             <Stat value={w.favorites.toLocaleString()} label="⭐ favorites in Snipd" />
             <Stat value={w.quotes.toLocaleString()} label="quotes captured" />
@@ -194,7 +194,7 @@ export default function WrappedPage() {
             )}
           </Card>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TopList
               title="Most ⭐ favorites"
               items={w.favoriteShows}
@@ -317,7 +317,7 @@ export default function WrappedPage() {
             </div>
           </Card>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Card
               title="Your week"
               action={
@@ -387,7 +387,7 @@ export default function WrappedPage() {
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Stat value={w.books.toLocaleString()} label="books mentioned" />
             <Stat value={w.guests.toLocaleString()} label="guests heard" />
           </div>

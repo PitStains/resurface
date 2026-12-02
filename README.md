@@ -155,8 +155,3 @@ while a verified snapshot from hours ago is still sitting there.
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-## Note on data
-
-This repo contains **code only**. Your Snipd vault, the SQLite database and the model cache are excluded via
-`.gitignore` and live in `%LOCALAPPDATA%\Resurface\` (see PLAN.md §13).
